@@ -1,0 +1,36 @@
+# Entornos virtuales
+.venv/
+**/.venv/
+
+# Variables secretas
+.env
+**/.env
+!.env.example
+!**/.env.example
+
+# Cachés de Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Dependencias y builds del frontend
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+*.tsbuildinfo
+
+# Bases de datos y logs locales
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json

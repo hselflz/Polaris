@@ -1,0 +1,9 @@
+python-dotenv
+requests
+google-genai
+ollama
+anthropic
+fastapi
+uvicorn[standard]
+pywebview
+tzdata
