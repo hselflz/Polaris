@@ -61,5 +61,5 @@ async def life_os_ask(query: LifeOSQuery):
     except httpx.HTTPError as exc:
         raise HTTPException(
             status_code=502,
-            detail=f"Error hablando con Ollama desde Life_OS ({type(exc).__name__}): {exc!r}",
+            detail=f"Error hablando con Ollama desde Life_OS ({type(exc).__name__}): {exc!r}",  # noqa: E501
         ) from exc
