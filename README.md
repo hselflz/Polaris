@@ -1,89 +1,58 @@
 # POLARIS
 
-POLARIS es una API FastAPI que centraliza el acceso a Ollama y sirve el módulo
-LifeOS desde un único proceso. Está pensado para ejecutarse de forma permanente
-en el servidor local POLARIS (Ubuntu Server), aunque también puede ejecutarse en
-desarrollo desde Windows.
+POLARIS es la capa principal que mantiene activa la API de FastAPI y conecta sus
+módulos con el servicio local de Ollama. Su función es actuar como un punto de
+entrada único para la interfaz web, las consultas de IA y el módulo LifeOS.
 
-## Cómo funciona
+## Arquitectura
 
-`main.py` crea la aplicación FastAPI, expone `/health` y `/chat`, y monta LifeOS
-como módulo bajo `/life-os`. El servicio de systemd inicia Uvicorn en el puerto
-8000 y reinicia la aplicación si se detiene.
+El proceso principal está en `main.py`. Allí se crea la aplicación FastAPI, se
+registran los middleware y se montan las rutas generales y las de LifeOS.
 
-LifeOS conserva su estructura propia dentro de `Life_OS/`: backend, frontend
-React, almacenamiento SQLite, integración con Notion, CLI, escritorio y pruebas.
-Su API completa está disponible bajo `/life-os/api/v1` y su interfaz web compilada
-en `/life-os/app/`. La interfaz sencilla original se conserva en `/life-os/simple`.
+LifeOS vive dentro de `Life_OS/` como un módulo integrado. Conserva sus propios
+servicios de agenda, hábitos, finanzas, analítica, sesiones, almacenamiento
+SQLite, integración con Notion, frontend React, CLI y aplicación de escritorio.
 
-Las consultas de IA se envían al Ollama que corre en el mismo servidor:
-`http://127.0.0.1:11434`. Los modelos publicados son `qwen3.5:2b` y
-`qwen3.5:4b`; el modelo rápido predeterminado es `qwen3.5:2b` y las consultas
-usan `think=false`. Los mensajes cortos usan un camino rápido sin cargar todas
-las herramientas de LifeOS. Las operaciones de agenda, hábitos y finanzas usan
-el agente completo y sus herramientas.
+POLARIS expone el módulo completo bajo `/life-os`, mientras mantiene disponible
+la interfaz sencilla original como una ruta secundaria.
 
-## Ejecución local
+## Flujo de una consulta
 
-Desde la carpeta del proyecto:
+1. El frontend envía la petición a la API de POLARIS.
+2. FastAPI identifica si corresponde a una ruta general o a una operación de
+   LifeOS.
+3. Las consultas breves pasan por un camino rápido con un contexto reducido.
+4. Las operaciones de agenda, hábitos y finanzas activan el agente completo y
+   sus herramientas.
+5. El proveedor Ollama envía la conversación al modelo seleccionado.
+6. El resultado vuelve al frontend y, cuando corresponde, se actualiza SQLite,
+   Notion o ambos.
 
-```powershell
-uv sync
-uv run uvicorn main:app --reload --host 127.0.0.1 --port 8000
-```
+## Inteligencia artificial
 
-La API local queda en `http://127.0.0.1:8000`.
+Los modelos se ejecutan en el Ollama local del servidor. LifeOS publica los
+modelos `qwen3.5:2b` y `qwen3.5:4b`, con `qwen3.5:2b` como opción rápida.
 
-Para preparar el frontend React de LifeOS:
+Las consultas usan `think=false` para reducir el tiempo de respuesta en CPU. El
+modelo se mantiene cargado durante un periodo prolongado después de cada uso,
+evitando recargas innecesarias entre consultas consecutivas.
 
-```powershell
-cd Life_OS/frontend
-npm ci
-npm run build
-cd ../..
-```
+El agente completo conserva un historial limitado y usa un contexto amplio para
+acomodar el prompt de LifeOS y las definiciones de herramientas. Las consultas
+rápidas no cargan ese prompt ni todas las herramientas.
 
-## Despliegue en POLARIS
+## Persistencia e integraciones
 
-El proyecto se copia a `/home/polaris/polaris-app`. En el servidor se ejecuta:
+- SQLite conserva sesiones, tareas, hábitos y movimientos financieros locales.
+- Notion sirve como integración externa para agenda y finanzas.
+- Las credenciales se leen desde `Life_OS/.env` y no forman parte del código.
+- Las bases de datos, logs, entornos virtuales y builds generados quedan fuera
+  del control de versiones.
 
-```bash
-cd ~/polaris-app
-uv sync --locked
-sudo systemctl restart polaris-api
-```
+## Ejecución continua
 
-La interfaz queda disponible en:
+En el servidor, systemd mantiene activo el proceso Uvicorn de POLARIS. El servicio
+se inicia con el sistema y se reinicia automáticamente si la API se detiene.
 
-```text
-http://192.168.3.45:8000/life-os/app/
-```
-
-Comprobaciones básicas:
-
-```bash
-curl -f http://127.0.0.1:8000/health
-curl -f http://127.0.0.1:8000/life-os/api/v1/health
-curl -f http://127.0.0.1:8000/life-os/api/v1/models
-sudo systemctl status polaris-api --no-pager
-```
-
-Las credenciales y tokens se guardan en `Life_OS/.env` y no deben añadirse a
-Git. La base de datos local y los logs también están excluidos por `.gitignore`.
-
-## Pruebas y calidad
-
-La prueba remota crea una sesión real, consulta Qwen, mide el tiempo de respuesta
-y elimina la sesión al terminar:
-
-```powershell
-uv run python tests/test_polaris_lifeos.py --model qwen3.5:2b
-```
-
-Para instalar y activar los hooks de pre-commit:
-
-```powershell
-uv sync --extra dev
-uv run pre-commit install
-uv run pre-commit run --all-files
-```
+El frontend compilado de LifeOS se sirve desde la misma aplicación FastAPI, por
+lo que la interfaz y la API comparten el mismo origen.

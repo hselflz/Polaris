@@ -8,6 +8,9 @@
 !.env.example
 !**/.env.example
 
+# Documentación local
+HowWorks.md
+
 # Cachés de Python
 __pycache__/
 **/__pycache__/
