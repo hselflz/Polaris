@@ -1,0 +1,35 @@
+name: Deploy POLARIS
+
+on:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-polaris
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Desplegar en POLARIS
+    runs-on: [self-hosted, linux, x64]
+
+    steps:
+      - name: Actualizar servidor
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /home/polaris/polaris-app
+          git fetch origin master
+          git checkout master
+          git reset --hard origin/master
+          uv sync
+          cd TAMAO/frontend
+          npm ci
+          npm run build
+          cd ../..
+          sudo -n systemctl restart polaris-api
+          curl --fail --silent --show-error http://127.0.0.1:8000/health
