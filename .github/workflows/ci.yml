@@ -1,0 +1,69 @@
+name: CI Polaris
+
+on:
+  push:
+    branches:
+      - test
+      - develop
+  pull_request:
+    branches:
+      - test
+      - develop
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Instalar Python y dependencias
+        run: |
+          uv python install 3.14
+          uv sync --dev
+
+      - name: Ruff
+        run: uv run --with ruff ruff check .
+
+      - name: Pruebas TAMAO
+        run: uv run --with pytest pytest TAMAO/tests_tamao
+
+  frontend:
+    name: Frontend TAMAO
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: TAMAO/frontend
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: TAMAO/frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Construir frontend
+        run: npm run build
