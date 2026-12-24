@@ -1,5 +1,8 @@
+import os
 import unittest
 from datetime import date
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -223,6 +226,28 @@ class FakeHabitService:
 
 class ApiTests(unittest.TestCase):
     def setUp(self) -> None:
+        self._temporary = TemporaryDirectory()
+        self.addCleanup(self._temporary.cleanup)
+        self._db_env = patch.dict(
+            os.environ,
+            {"LIFEOS_DB_PATH": os.path.join(self._temporary.name, "test.db")},
+        )
+        self._db_env.start()
+        self.addCleanup(self._db_env.stop)
+
+        self._state_keys = (
+            "agent_service",
+            "agenda_service",
+            "analytics_service",
+            "finance_service",
+            "habit_service",
+        )
+        self._previous_state = {
+            key: getattr(app.state, key)
+            for key in self._state_keys
+            if hasattr(app.state, key)
+        }
+
         self.client = TestClient(app)
         self.client.__enter__()
         app.state.agent_service = crear_servicio()
@@ -233,6 +258,11 @@ class ApiTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.client.__exit__(None, None, None)
+        for key in self._state_keys:
+            if key in self._previous_state:
+                setattr(app.state, key, self._previous_state[key])
+            elif hasattr(app.state, key):
+                delattr(app.state, key)
 
     def test_health(self) -> None:
         response = self.client.get("/api/v1/health")

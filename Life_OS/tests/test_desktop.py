@@ -7,9 +7,19 @@ from unittest.mock import Mock, patch
 from urllib.request import urlopen
 from uuid import uuid4
 
-from desktop.app import SingleInstance, main
+from desktop.app import SingleInstance, _check_python_version, main
 from desktop.paths import webview_data_dir
 from desktop.server import ApiServer
+
+
+class FakeVersionInfo(tuple):
+    @property
+    def major(self) -> int:
+        return self[0]
+
+    @property
+    def minor(self) -> int:
+        return self[1]
 
 
 class ApiServerTests(unittest.TestCase):
@@ -21,7 +31,13 @@ class ApiServerTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            with patch("desktop.server.FRONTEND_DIST", dist):
+            with (
+                patch.dict(
+                    os.environ,
+                    {"LIFEOS_DB_PATH": str(dist / "test.db")},
+                ),
+                patch("desktop.server.FRONTEND_DIST", dist),
+            ):
                 server = ApiServer()
                 try:
                     base_url = server.start()
@@ -44,10 +60,16 @@ class ApiServerTests(unittest.TestCase):
             self.assertFalse(server.is_running)
 
     def test_modo_desarrollo_no_exige_frontend_compilado(self) -> None:
-        with patch.dict(
-            os.environ,
-            {"LIFEOS_FRONTEND_DIST": "configuracion-previa"},
-            clear=False,
+        with (
+            TemporaryDirectory() as temporary,
+            patch.dict(
+                os.environ,
+                {
+                    "LIFEOS_FRONTEND_DIST": "configuracion-previa",
+                    "LIFEOS_DB_PATH": str(Path(temporary) / "test.db"),
+                },
+                clear=False,
+            ),
         ):
             server = ApiServer(dev_mode=True)
             try:
@@ -132,6 +154,47 @@ class DesktopMainTests(unittest.TestCase):
 
         server_class.assert_not_called()
         instance_class.return_value.release.assert_called_once()
+
+    def test_acepta_python_3_14_en_windows(self) -> None:
+        with (
+            patch("desktop.app.os.name", "nt"),
+            patch.object(sys, "version_info", FakeVersionInfo((3, 14, 0))),
+        ):
+            _check_python_version()
+
+    def test_rechaza_python_anterior_a_3_13_en_windows(self) -> None:
+        with (
+            patch("desktop.app.os.name", "nt"),
+            patch.object(sys, "version_info", FakeVersionInfo((3, 12, 0))),
+        ):
+            with self.assertRaises(RuntimeError):
+                _check_python_version()
+
+    def test_activa_debug_de_webview_por_variable_de_entorno(self) -> None:
+        fake_webview = Mock()
+        fake_server = Mock()
+        fake_server.start.return_value = "http://127.0.0.1:5555"
+
+        with (
+            patch.dict(sys.modules, {"webview": fake_webview}),
+            patch.dict(
+                os.environ,
+                {"LIFEOS_DEV": "", "LIFEOS_WEBVIEW_DEBUG": "1"},
+            ),
+            patch("desktop.app._configure_logging"),
+            patch("desktop.app._check_python_version"),
+            patch("desktop.app.SingleInstance") as instance_class,
+            patch("desktop.app.ApiServer", return_value=fake_server),
+            patch("desktop.app.webview_data_dir", return_value=Path("webview-test")),
+        ):
+            instance_class.return_value.acquire.return_value = True
+            main()
+
+        fake_webview.start.assert_called_once_with(
+            debug=True,
+            private_mode=False,
+            storage_path="webview-test",
+        )
 
 
 if __name__ == "__main__":

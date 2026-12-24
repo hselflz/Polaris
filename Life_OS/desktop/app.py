@@ -14,6 +14,8 @@ from desktop.server import ApiServer
 from desktop.settings import (
     DEV_FRONTEND_URL,
     DEV_MODE_ENV,
+    MIN_PYTHON,
+    WEBVIEW_DEBUG_ENV,
     WINDOW_HEIGHT,
     WINDOW_MIN_HEIGHT,
     WINDOW_MIN_WIDTH,
@@ -81,9 +83,10 @@ def _configure_logging() -> None:
 
 
 def _check_python_version() -> None:
-    if os.name == "nt" and sys.version_info[:2] != (3, 13):
+    if os.name == "nt" and sys.version_info[:2] < MIN_PYTHON:
         raise RuntimeError(
-            "La ventana de escritorio requiere Python 3.13 en Windows. "
+            f"La ventana de escritorio requiere Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} "
+            "o superior en Windows. "
             f"Versión actual: {sys.version_info.major}.{sys.version_info.minor}."
         )
 
@@ -122,7 +125,7 @@ def main() -> None:
             ) from error
 
         dev_mode = os.getenv(DEV_MODE_ENV, "").casefold() in {"1", "true", "yes"}
-        webview_debug = os.getenv("LIFEOS_WEBVIEW_DEBUG", "").casefold() in {
+        webview_debug = os.getenv(WEBVIEW_DEBUG_ENV, "").casefold() in {
             "1",
             "true",
             "yes",

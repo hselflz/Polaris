@@ -14,6 +14,8 @@ from backend.notion.config import (
     notion_headers,
 )
 
+TIME_ZONE = ZoneInfo("America/Mexico_City")
+
 
 # BASE DE DATOS
 def obtener_id_database(nombre: str) -> str:
@@ -68,7 +70,7 @@ def normalizar_fecha(fecha: str | None) -> str | None:
         if fecha_dt.tzinfo is not None:
             return fecha
 
-        return f"{fecha}-06:00"
+        return fecha_dt.replace(tzinfo=TIME_ZONE).isoformat()
 
     except ValueError:
         raise ValueError(f"Formato de fecha inválido: {fecha}")
@@ -375,7 +377,7 @@ def obtener_tareas_semana(database_id: str) -> list[dict]:
     """
     Obtiene tareas fechadas desde hoy hasta siete días después, inclusive.
     """
-    fecha_inicio = datetime.now(ZoneInfo("America/Mexico_City")).date()
+    fecha_inicio = datetime.now(TIME_ZONE).date()
     fecha_fin = fecha_inicio + timedelta(days=7)
 
     return obtener_tareas_rango(

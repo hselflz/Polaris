@@ -98,7 +98,7 @@ class AgentSessionTests(unittest.TestCase):
         ]
         session.functions = {tool.name: tool for tool in session.tools}
 
-        respuesta = session.send("hola")
+        respuesta = session.send("agenda: hola")
 
         self.assertEqual(respuesta, "Listo.")
         self.assertEqual(session.messages[1].role, "user")
@@ -133,7 +133,7 @@ class AgentSessionTests(unittest.TestCase):
         ]
         session.functions = {tool.name: tool for tool in session.tools}
 
-        respuesta = session.send("hola")
+        respuesta = session.send("agenda: hola")
 
         self.assertIn("límite de 2 rondas", respuesta)
         self.assertEqual(provider.llamadas, 2)
@@ -378,10 +378,7 @@ class PendingFormatTests(unittest.TestCase):
         )
 
         dia = NOMBRES_DIAS[date(self.anio, 5, 1).weekday()]
-        self.assertIn(
-            f"- Gym — {dia} 1 de mayo a las 10:00 hasta las 12:00",
-            texto,
-        )
+        self.assertIn(f"Gym, el {dia} 1 de mayo, de 10 a 12 h", texto)
 
     def test_fecha_sin_hora_no_muestra_horas(self) -> None:
         texto = formatear_pendientes(
