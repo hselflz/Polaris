@@ -15,31 +15,6 @@ concurrency:
 jobs:
   deploy:
     name: Desplegar en POLARIS
-<<<<<<< HEAD
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Actualizar servidor
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.POLARIS_HOST }}
-          username: ${{ secrets.POLARIS_USER }}
-          key: ${{ secrets.POLARIS_SSH_KEY }}
-          script_stop: true
-          script: |
-            set -e
-            cd /home/polaris/polaris-app
-            git fetch origin master
-            git checkout master
-            git reset --hard origin/master
-            uv sync
-            cd TAMAO/frontend
-            npm ci
-            npm run build
-            cd ../..
-            sudo -n systemctl restart polaris-api
-            curl --fail --silent http://127.0.0.1:8000/health
-=======
     runs-on: [self-hosted, linux, x64]
 
     steps:
@@ -58,4 +33,3 @@ jobs:
           cd ../..
           sudo -n systemctl restart polaris-api
           curl --fail --silent --show-error http://127.0.0.1:8000/health
->>>>>>> develop
