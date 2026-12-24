@@ -32,4 +32,11 @@ jobs:
           npm run build
           cd ../..
           sudo -n systemctl restart polaris-api
-          curl --fail --silent --show-error http://127.0.0.1:8000/health
+          for i in {1..30}; do
+            if curl --fail --silent --show-error http://127.0.0.1:8000/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "La API no respondió después de 30 segundos"
+          exit 1
