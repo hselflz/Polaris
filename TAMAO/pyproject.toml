@@ -3,7 +3,7 @@ target-version = "py313"
 line-length = 88
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests_tamao"]
 pythonpath = ["."]
 addopts = "-ra"
 

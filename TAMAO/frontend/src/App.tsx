@@ -633,7 +633,7 @@ function TopNav({
             <Sparkles size={16} />
           </span>
           <b>
-            life<span>os</span>
+            TAMAO
           </b>
         </button>
 

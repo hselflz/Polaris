@@ -1,3 +1,4 @@
+# TAMAO — reglas específicas del módulo
 .env
 .venv/
 __pycache__/
