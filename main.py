@@ -11,21 +11,21 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-LIFE_OS_ROOT = Path(__file__).resolve().parent / "Life_OS"
-sys.path.insert(0, str(LIFE_OS_ROOT))
+TAMAO_ROOT = Path(__file__).resolve().parent / "TAMAO"
+sys.path.insert(0, str(TAMAO_ROOT))
 
-from backend.api.main import configure_services as configure_life_os_services
-from backend.api.routes import router as life_os_api_router
+from backend.api.main import configure_services as configure_tamao_services
+from backend.api.routes import router as tamao_api_router
 
-from Life_OS.backend.router import router as life_os_router
+from TAMAO.backend.router import router as tamao_router
 
-LIFE_OS_FRONTEND_DIST = LIFE_OS_ROOT / "frontend" / "dist"
-LIFE_OS_SIMPLE_FRONTEND = LIFE_OS_ROOT / "frontend" / "simple" / "index.html"
+TAMAO_FRONTEND_DIST = TAMAO_ROOT / "frontend" / "dist"
+TAMAO_SIMPLE_FRONTEND = TAMAO_ROOT / "frontend" / "simple" / "index.html"
 
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-    configure_life_os_services(application)
+    configure_tamao_services(application)
     yield
 
 
@@ -39,29 +39,29 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(life_os_router)
-app.include_router(life_os_api_router, prefix="/life-os")
+app.include_router(tamao_router)
+app.include_router(tamao_api_router, prefix="/tamao")
 
 
-@app.get("/life-os/app", include_in_schema=False)
-def life_os_app_redirect():
-    return RedirectResponse(url="/life-os/app/", status_code=307)
+@app.get("/tamao/app", include_in_schema=False)
+def tamao_app_redirect():
+    return RedirectResponse(url="/tamao/app/", status_code=307)
 
 
-@app.get("/life-os/app/", include_in_schema=False)
-def life_os_app():
-    index_file = LIFE_OS_FRONTEND_DIST / "index.html"
+@app.get("/tamao/app/", include_in_schema=False)
+def tamao_app():
+    index_file = TAMAO_FRONTEND_DIST / "index.html"
     if index_file.is_file():
         return FileResponse(index_file)
-    return FileResponse(LIFE_OS_SIMPLE_FRONTEND)
+    return FileResponse(TAMAO_SIMPLE_FRONTEND)
 
 
-LIFE_OS_ASSETS = LIFE_OS_FRONTEND_DIST / "assets"
-if LIFE_OS_ASSETS.is_dir():
+TAMAO_ASSETS = TAMAO_FRONTEND_DIST / "assets"
+if TAMAO_ASSETS.is_dir():
     app.mount(
-        "/life-os/app/assets",
-        StaticFiles(directory=LIFE_OS_ASSETS),
-        name="life-os-assets",
+        "/tamao/app/assets",
+        StaticFiles(directory=TAMAO_ASSETS),
+        name="tamao-assets",
     )
 
 
@@ -72,7 +72,7 @@ class ChatRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "target_server": "192.168.3.45", "modules": ["Life_OS"]}
+    return {"status": "ok", "target_server": "192.168.3.45", "modules": ["TAMAO"]}
 
 
 @app.post("/chat")

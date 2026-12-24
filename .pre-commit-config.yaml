@@ -1,7 +1,7 @@
 default_language_version:
   python: python3
 
-exclude: ^(?:Life_OS/frontend/(?:node_modules|dist)/|\.venv/|.*\.db$)
+exclude: ^(?:TAMAO/frontend/(?:node_modules|dist)/|\.venv/|.*\.db$)
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
