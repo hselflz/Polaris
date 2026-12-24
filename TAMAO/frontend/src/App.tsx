@@ -42,7 +42,6 @@ import {
   type AgendaTask,
   type ChatMessage,
   type CreateFinanceInput,
-  type DashboardSummary,
   type FinanceAnalytics,
   type FinanceImportPreview,
   type FinanceImportRow,
@@ -2627,7 +2626,6 @@ function ComparisonBar({
 function FinancePage() {
   const [dias, setDias] = useState<7 | 30 | 90>(30);
   const [data, setData] = useState<FinanceAnalytics | null>(null);
-  const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
   const [movimientos, setMovimientos] = useState<FinanceTransaction[]>([]);
   const [edicion, setEdicion] = useState<{
     id: string;
@@ -2658,13 +2656,11 @@ function FinancePage() {
     Promise.all([
       api.analyticsFinance(dias),
       api.financeTransactions({ limite: 40 }),
-      api.dashboardSummary(dias),
     ])
-      .then(([analytics, lista, panorama]) => {
+      .then(([analytics, lista]) => {
         if (active) {
           setData(analytics);
           setMovimientos(lista);
-          setDashboard(panorama);
         }
       })
       .catch((cause) => {
@@ -3162,40 +3158,6 @@ function FinancePage() {
           </>
         )}
       </section>
-
-      {dashboard && (
-        <section className="analytics-section">
-          <header className="section-heading">
-            <div>
-              <small>PANORAMA</small>
-              <h2>
-                <LayoutDashboard size={15} /> Tu espacio completo
-              </h2>
-            </div>
-            <span className="analytics-period">{dashboard.periodo.dias} días</span>
-          </header>
-          <div className="analytics-stats">
-            <Stat value={dashboard.tareas.programadas} label="Tareas" />
-            <Stat
-              value={dashboard.tareas.completadas}
-              label="Completadas"
-              tone="green"
-            />
-            <Stat value={dashboard.habitos.habitos.length} label="Hábitos" />
-            <Stat
-              value={dashboard.habitos.consistencia}
-              label="Constancia"
-              tone="violet"
-              suffix="%"
-            />
-            <Stat
-              value={dashboard.finanzas.movimientos}
-              label="Movimientos"
-              tone="amber"
-            />
-          </div>
-        </section>
-      )}
 
       {loading ? (
         <div className="agenda-state">
