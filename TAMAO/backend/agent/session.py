@@ -40,7 +40,8 @@ FULL_AGENT_KEYWORDS = re.compile(
     r"\b(?:agenda|tarea|tareas|evento|eventos|nota|notas|pendiente|pendientes|"
     r"calendario|hábito|hábitos|habito|habitos|finanza|finanzas|gasto|gastos|"
     r"ingreso|ingresos|dinero|pagar|pagué|compré|compra|notion|programa|"
-    r"programar|mueve|mover|cambia|cambiar|modifica|modificar|borra|borrar|"
+    r"programa|programar|agrega|agregar|anota|anotar|crea|crear|reserva|reservar|"
+    r"mueve|mover|cambia|cambiar|modifica|modificar|borra|borrar|"
     r"elimina|eliminar|registra|registrar|consulta|consultar)\b",
     re.IGNORECASE,
 )
