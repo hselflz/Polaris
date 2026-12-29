@@ -78,7 +78,10 @@ class AgendaService:
         limite = hoy + timedelta(days=7)
         resultado = []
 
-        for tarea in self._repo().obtener_tareas_semana():
+        # Usamos la consulta completa, que también alimenta /agenda/all, y
+        # filtramos localmente para evitar que un filtro remoto de Notion por
+        # la propiedad Fecha rompa el resumen semanal.
+        for tarea in self.list_all():
             inicio = self._start_date(tarea)
             if inicio is not None and hoy <= inicio < limite:
                 resultado.append(tarea)

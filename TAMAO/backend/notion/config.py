@@ -13,6 +13,7 @@ NOTION_PAGES_URL = "https://api.notion.com/v1/pages"
 NOTION_DATABASES_URL = "https://api.notion.com/v1/databases"
 NOMBRE_AGENDA = "AGENDA Lite"
 NOMBRE_FINANZAS = "FINANZAS Lite"
+NOMBRE_HABITOS = "Habitos Lite"
 NOTION_TIMEOUT = 15
 
 

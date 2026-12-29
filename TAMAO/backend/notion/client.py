@@ -7,6 +7,7 @@ import requests
 from backend.notion.config import (
     NOMBRE_AGENDA,
     NOMBRE_FINANZAS,
+    NOMBRE_HABITOS,
     NOTION_DATABASES_URL,
     NOTION_PAGES_URL,
     NOTION_SEARCH_URL,
@@ -656,6 +657,229 @@ def _esquema_propiedades_finanzas() -> dict:
         "Descripción": {"rich_text": {}},
         "Fecha": {"date": {}},
     }
+
+
+def _esquema_propiedades_habitos() -> dict:
+    return {
+        "Nombre": {"title": {}},
+        "ID local": {"rich_text": {}},
+        "Description": {"rich_text": {}},
+        "Frecuencia": {"rich_text": {}},
+        "Fecha creación": {"date": {}},
+        "Archivado": {"checkbox": {}},
+        "Cumplido hoy": {"checkbox": {}},
+        "Último cumplimiento": {"date": {}},
+    }
+
+
+def _padre_para_habitos() -> dict:
+    padre_id = os.getenv("NOTION_PARENT_PAGE_ID")
+    if padre_id:
+        return {"type": "page_id", "page_id": padre_id}
+
+    agenda = _buscar_objeto(NOMBRE_AGENDA, "database")
+    if not agenda:
+        raise RuntimeError(
+            f"No se pudo crear {NOMBRE_HABITOS}: no se encontró {NOMBRE_AGENDA}."
+        )
+
+    padre = agenda.get("parent", {})
+    if padre.get("type") == "page_id" and padre.get("page_id"):
+        return {"type": "page_id", "page_id": padre["page_id"]}
+    if padre.get("type") == "block_id" and padre.get("block_id"):
+        return {"type": "block_id", "block_id": padre["block_id"]}
+    raise RuntimeError(
+        f"No se pudo determinar la página padre de {NOMBRE_HABITOS}."
+    )
+
+
+def crear_database_habitos() -> str:
+    data = {
+        "parent": _padre_para_habitos(),
+        "title": [{"type": "text", "text": {"content": NOMBRE_HABITOS}}],
+        "properties": _esquema_propiedades_habitos(),
+    }
+    response = requests.post(
+        NOTION_DATABASES_URL,
+        headers=notion_headers(),
+        json=data,
+        timeout=NOTION_TIMEOUT,
+    )
+    response.raise_for_status()
+    return response.json()["id"]
+
+
+def asegurar_database_habitos() -> str:
+    existente = _buscar_objeto(NOMBRE_HABITOS, "database")
+    if existente:
+        actuales = existente.get("properties", {})
+        faltantes = {
+            nombre: esquema
+            for nombre, esquema in _esquema_propiedades_habitos().items()
+            if nombre not in actuales
+        }
+        if faltantes:
+            response = requests.patch(
+                f"{NOTION_DATABASES_URL}/{existente['id']}",
+                headers=notion_headers(),
+                json={"properties": faltantes},
+                timeout=NOTION_TIMEOUT,
+            )
+            response.raise_for_status()
+        return existente["id"]
+    return crear_database_habitos()
+
+
+def buscar_habito(database_id: str, habit_id: str) -> str:
+    response = requests.post(
+        f"{NOTION_DATABASES_URL}/{database_id}/query",
+        headers=notion_headers(),
+        json={
+            "filter": {
+                "property": "ID local",
+                "rich_text": {"equals": habit_id},
+            }
+        },
+        timeout=NOTION_TIMEOUT,
+    )
+    response.raise_for_status()
+    resultados = response.json().get("results", [])
+    return resultados[0]["id"] if resultados else ""
+
+
+def crear_habito(database_id: str, habito: dict) -> str:
+    existente = buscar_habito(database_id, habito["id"])
+    if existente:
+        return existente
+
+    properties = {
+        "Nombre": {"title": [{"text": {"content": habito["nombre"]}}]},
+        "ID local": {"rich_text": [{"text": {"content": habito["id"]}}]},
+        "Description": {
+            "rich_text": [{"text": {"content": habito.get("descripcion") or ""}}]
+        },
+        "Frecuencia": {
+            "rich_text": [{"text": {"content": habito.get("frecuencia") or "diaria"}}]
+        },
+        "Fecha creación": {"date": {"start": habito["fecha_creacion"][:10]}},
+        "Archivado": {"checkbox": bool(habito.get("archivado"))},
+        "Cumplido hoy": {"checkbox": False},
+        "Último cumplimiento": {"date": None},
+    }
+    response = requests.post(
+        NOTION_PAGES_URL,
+        headers=notion_headers(),
+        json={"parent": {"database_id": database_id}, "properties": properties},
+        timeout=NOTION_TIMEOUT,
+    )
+    response.raise_for_status()
+    return response.json()["id"]
+
+
+def obtener_habitos(database_id: str) -> list[dict]:
+    resultados = []
+    cursor = None
+    while True:
+        data = {}
+        if cursor:
+            data["start_cursor"] = cursor
+        response = requests.post(
+            f"{NOTION_DATABASES_URL}/{database_id}/query",
+            headers=notion_headers(),
+            json=data,
+            timeout=NOTION_TIMEOUT,
+        )
+        response.raise_for_status()
+        pagina = response.json()
+        resultados.extend(pagina.get("results", []))
+        if not pagina.get("has_more"):
+            return resultados
+        cursor = pagina.get("next_cursor")
+
+
+def _texto_propiedad(properties: dict, nombre: str) -> str:
+    propiedad = properties.get(nombre, {})
+    elementos = propiedad.get("title") or propiedad.get("rich_text") or []
+    return "".join(
+        elemento.get("plain_text")
+        or elemento.get("text", {}).get("content", "")
+        for elemento in elementos
+    ).strip()
+
+
+def _fecha_propiedad(properties: dict, nombre: str) -> str:
+    return (properties.get(nombre, {}).get("date") or {}).get("start") or ""
+
+
+def _booleano_propiedad(properties: dict, nombre: str) -> bool:
+    return bool(properties.get(nombre, {}).get("checkbox"))
+
+
+def serializar_habito_notion(pagina: dict) -> dict:
+    properties = pagina.get("properties", {})
+    return {
+        "page_id": pagina["id"],
+        "id": _texto_propiedad(properties, "ID local"),
+        "nombre": _texto_propiedad(properties, "Nombre"),
+        "descripcion": _texto_propiedad(properties, "Description"),
+        "frecuencia": _texto_propiedad(properties, "Frecuencia") or "diaria",
+        "fecha_creacion": _fecha_propiedad(properties, "Fecha creación"),
+        "archivado": bool(pagina.get("archived"))
+        or _booleano_propiedad(properties, "Archivado"),
+        "cumplido_hoy": _booleano_propiedad(properties, "Cumplido hoy"),
+        "ultimo_cumplimiento": _fecha_propiedad(properties, "Último cumplimiento"),
+        "editado_en": pagina.get("last_edited_time", ""),
+    }
+
+
+def actualizar_id_local_habito(page_id: str, habit_id: str) -> None:
+    response = requests.patch(
+        f"{NOTION_PAGES_URL}/{page_id}",
+        headers=notion_headers(),
+        json={
+            "properties": {
+                "ID local": {"rich_text": [{"text": {"content": habit_id}}]}
+            }
+        },
+        timeout=NOTION_TIMEOUT,
+    )
+    response.raise_for_status()
+
+
+def archivar_habito(page_id: str) -> None:
+    response = requests.patch(
+        f"{NOTION_PAGES_URL}/{page_id}",
+        headers=notion_headers(),
+        json={"archived": True},
+        timeout=NOTION_TIMEOUT,
+    )
+    response.raise_for_status()
+
+
+def marcar_cumplido_hoy(page_id: str, marcado: bool) -> None:
+    response = requests.patch(
+        f"{NOTION_PAGES_URL}/{page_id}",
+        headers=notion_headers(),
+        json={
+            "properties": {"Cumplido hoy": {"checkbox": marcado}}
+        },
+        timeout=NOTION_TIMEOUT,
+    )
+    response.raise_for_status()
+
+
+def actualizar_ultimo_cumplimiento(page_id: str, fecha: str) -> None:
+    response = requests.patch(
+        f"{NOTION_PAGES_URL}/{page_id}",
+        headers=notion_headers(),
+        json={
+            "properties": {
+                "Último cumplimiento": {"date": {"start": fecha}}
+            }
+        },
+        timeout=NOTION_TIMEOUT,
+    )
+    response.raise_for_status()
 
 
 def crear_database_finanzas() -> str:
