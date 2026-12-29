@@ -49,14 +49,16 @@ def create_habit(
     nombre: str,
     descripcion: str = "",
     frecuencia: str = "diaria",
+    habit_id: str | None = None,
+    fecha_creacion: str | None = None,
 ) -> dict:
     initialize()
     habit = {
-        "id": str(uuid.uuid4()),
+        "id": habit_id or str(uuid.uuid4()),
         "nombre": nombre.strip(),
         "descripcion": descripcion.strip(),
         "frecuencia": frecuencia.strip() or "diaria",
-        "fecha_creacion": _now(),
+        "fecha_creacion": fecha_creacion or _now(),
         "archivado": False,
     }
 
